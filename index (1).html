@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حاسبة تكلفة النقلة - MAN TGX 2020</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Tahoma,sans-serif;background:#f2f4f7;color:#17202a}
+main{max-width:640px;margin:auto;padding:14px}
+h1{font-size:20px}h2{font-size:16px;margin:0 0 10px}
+section{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;margin:8px 0 3px}
+input{width:100%;padding:10px;border:1px solid #ccd3db;border-radius:8px;font-size:16px}
+input[type=checkbox]{width:auto}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+button{padding:10px;border:0;border-radius:8px;background:#0b5cad;color:#fff;font-size:14px;cursor:pointer}
+.alt{background:#e4e9f0;color:#17202a}
+#map{height:280px;border-radius:8px;margin-top:10px}
+.res button{display:block;width:100%;text-align:right;margin-top:4px}
+table{width:100%;border-collapse:collapse}
+td{padding:7px 0;border-bottom:1px solid #eee}td+td{text-align:left;font-weight:600}
+.big td{font-size:18px;color:#0b5cad}
+small{color:#5d6975}#msg{color:#b00020;font-size:13px;min-height:18px}
+</style>
+</head>
+<body>
+<main>
+<h1>حاسبة تكلفة النقلة · MAN TGX 2020</h1>
+
+<section>
+<h2>1. المسار</h2>
+<details style="margin-bottom:8px"><summary>إعداد خرائط Google <small id="gState">(غير مفعلة)</small></summary>
+<label>Google Maps API Key (بيتحفظ على جهازك بس)</label>
+<div class="row"><input id="gKey" type="password" autocomplete="off"><button style="flex:0 0 70px" onclick="saveKey()">حفظ</button></div></details>
+<label>نقطة التحميل (اسم المكان أو إحداثيات 30.04,31.23)</label>
+<div class="row"><input id="fromQ" placeholder="ميناء الإسكندرية"><button style="flex:0 0 70px" onclick="search('from')">بحث</button></div>
+<div class="res" id="fromR"></div><div id="fromG"></div>
+<button class="alt" onclick="gps()" style="margin-top:6px">📍 استخدم موقعي الحالي (GPS)</button>
+<label>نقطة التفريغ</label>
+<div class="row"><input id="toQ" placeholder="أسيوط"><button style="flex:0 0 70px" onclick="search('to')">بحث</button></div>
+<div class="res" id="toR"></div><div id="toG"></div>
+<small>أو اضغط على الخريطة: أول ضغطة للتحميل والثانية للتفريغ.</small>
+<div id="map"></div>
+<label>المسافة ذهاب (كم) — بتتحسب تلقائي وتقدر تعدلها</label>
+<input id="dist" type="number" min="0" value="0">
+<div id="msg"></div>
+<button class="alt" onclick="openG()" style="margin-top:6px;width:100%">افتح المسار في تطبيق خرائط Google</button>
+</section>
+
+<section>
+<h2>2. الحمولة</h2>
+<div class="row">
+<div><label>حمولة النقلة (طن، حد أقصى 40)</label><input data-k="load" type="number" value="40"></div>
+<div><label>إجمالي الكمية المطلوب نقلها (طن)</label><input data-k="total" type="number" value="40"></div>
+</div>
+<label><input data-k="back" type="checkbox" checked> احسب الرجوع فاضي</label>
+</section>
+
+<section>
+<h2>3. الأسعار والافتراضات (عدلها على أرقام شركتك)</h2>
+<div class="row">
+<div><label>سعر لتر السولار (ج)</label><input data-k="diesel" type="number" value="22.5"></div>
+<div><label>هامش الربح %</label><input data-k="margin" type="number" value="20"></div>
+</div>
+<div class="row">
+<div><label>استهلاك محمل 40 طن (لتر/100كم)</label><input data-k="full" type="number" value="50"></div>
+<div><label>استهلاك فاضي (لتر/100كم)</label><input data-k="empty" type="number" value="28"></div>
+</div>
+<div class="row">
+<div><label>قيمة الرأس والمقطورة حالياً (ج)</label><input data-k="price" type="number" value="4000000"></div>
+<div><label>قيمة البيع في الآخر (ج)</label><input data-k="salvage" type="number" value="1500000"></div>
+</div>
+<label>الكيلومترات المتبقية في العمر التشغيلي</label><input data-k="life" type="number" value="800000">
+<div class="row">
+<div><label>صيانة وكاوتش (ج/كم)</label><input data-k="maint" type="number" value="4"></div>
+<div><label>AdBlue (% من السولار)</label><input data-k="abPct" type="number" value="0"></div>
+<div><label>سعر لتر AdBlue</label><input data-k="abPrice" type="number" value="0"></div>
+</div>
+<div class="row">
+<div><label>أجر السائق والتباع للنقلة</label><input data-k="driver" type="number" value="0"></div>
+<div><label>كارتة ورسوم وموازين</label><input data-k="tolls" type="number" value="0"></div>
+<div><label>مصاريف أخرى</label><input data-k="other" type="number" value="0"></div>
+</div>
+</section>
+
+<section>
+<h2>4. النتيجة</h2>
+<table id="out"></table>
+<button onclick="window.print()" style="margin-top:10px">طباعة / حفظ PDF</button>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// CALC
+function calc(v,d){
+  const load=Math.min(Math.max(v.load,0),40);
+  const loadedL100=v.empty+(v.full-v.empty)*load/40;
+  const km=d*(v.back?2:1);
+  const liters=d*loadedL100/100+(v.back?d*v.empty/100:0);
+  const fuel=liters*v.diesel;
+  const adblue=liters*v.abPct/100*v.abPrice;
+  const depKm=v.life>0?Math.max(v.price-v.salvage,0)/v.life:0;
+  const dep=km*depKm, maint=km*v.maint;
+  const cost=fuel+adblue+dep+maint+v.driver+v.tolls+v.other;
+  const trips=load>0?Math.ceil(v.total/load):0;
+  return {load,km,liters,fuel,adblue,depKm,dep,maint,cost,trips,
+    perTon:load>0?cost/load:0, price:cost*(1+v.margin/100)};
+}
+// END CALC
+const $=id=>document.getElementById(id);
+const inputs=[...document.querySelectorAll('[data-k]')];
+const KEY='tgx-cost';
+try{const s=JSON.parse(localStorage.getItem(KEY))||{};inputs.forEach(i=>{if(i.dataset.k in s){i.type==='checkbox'?i.checked=s[i.dataset.k]:i.value=s[i.dataset.k]}})}catch(e){}
+const fmt=(n,p=0)=>n.toLocaleString('en',{maximumFractionDigits:p});
+function render(){
+  const v={},save={};
+  inputs.forEach(i=>{const k=i.dataset.k;v[k]=i.type==='checkbox'?i.checked:Math.max(+i.value||0,0);save[k]=v[k]});
+  try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}
+  const d=Math.max(+$('dist').value||0,0);
+  if(!d){$('out').innerHTML='<tr><td>حدد المسار أو اكتب المسافة</td></tr>';return}
+  const r=calc(v,d);
+  const rows=[['إجمالي الكيلومترات',fmt(r.km)+' كم'],['السولار',fmt(r.liters)+' لتر'],
+   ['تكلفة السولار',fmt(r.fuel)+' ج'],['AdBlue',fmt(r.adblue)+' ج'],
+   ['الإهلاك ('+fmt(r.depKm,2)+' ج/كم)',fmt(r.dep)+' ج'],['صيانة وكاوتش',fmt(r.maint)+' ج'],
+   ['سائق ورسوم وأخرى',fmt(v.driver+v.tolls+v.other)+' ج']];
+  const big=[['تكلفة النقلة',fmt(r.cost)+' ج'],['تكلفة الطن',fmt(r.perTon,1)+' ج'],['سعر البيع المقترح',fmt(r.price)+' ج']];
+  const tail=[['عدد النقلات المطلوبة',fmt(r.trips)],['تكلفة كل النقلات (بحمولة كاملة)',fmt(r.cost*r.trips)+' ج']];
+  const tr=(a,c='')=>a.map(x=>`<tr class="${c}"><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('');
+  $('out').innerHTML=tr(rows)+tr(big,'big')+tr(tail);
+}
+inputs.concat($('dist')).forEach(i=>i.addEventListener('input',render));
+
+let map,line,pts={},marks={},next='from',req=0;
+const GK='tgx-gkey';
+let gkey='',G=null;
+try{gkey=localStorage.getItem(GK)||''}catch(e){}
+$('gKey').value=gkey;
+function saveKey(){
+  try{const k=$('gKey').value.trim();k?localStorage.setItem(GK,k):localStorage.removeItem(GK);location.reload()}
+  catch(e){$('msg').textContent='المتصفح مانع الحفظ'}
+}
+function clickMap(lat,lng){setPt(next,lat,lng);next=next==='from'?'to':'from'}
+function freeMap(){
+  if(!window.L){$('map').textContent='الخريطة مش محملة — تأكد من الإنترنت أو اكتب المسافة يدوي';return}
+  map=L.map('map').setView([28.5,30.8],6);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+  map.on('click',e=>clickMap(e.latlng.lat,e.latlng.lng));
+}
+async function initG(){
+  try{
+    const [m,p,r]=await Promise.all(['maps','places','routes'].map(n=>google.maps.importLibrary(n)));
+    G={Route:r.Route};
+    map=new m.Map($('map'),{center:{lat:28.5,lng:30.8},zoom:6,streetViewControl:false});
+    map.addListener('click',e=>clickMap(e.latLng.lat(),e.latLng.lng()));
+    ['from','to'].forEach(w=>{
+      const el=new p.PlaceAutocompleteElement();el.includedRegionCodes=['eg'];
+      el.addEventListener('gmp-select',async({placePrediction})=>{
+        try{const pl=placePrediction.toPlace();await pl.fetchFields({fields:['displayName','location']});
+          setPt(w,pl.location.lat(),pl.location.lng(),pl.displayName)}
+        catch(e){$('msg').textContent='تعذر جلب المكان، تأكد إن Places API (New) متفعلة'}
+      });
+      $(w+'G').appendChild(el);
+    });
+    $('gState').textContent='(مفعلة)';
+    Object.keys(pts).forEach(w=>mark(w));route();
+  }catch(e){$('msg').textContent='تعذر تشغيل خرائط Google، راجع المفتاح'}
+}
+window.initG=initG;
+window.gm_authFailure=()=>$('msg').textContent='مفتاح Google مرفوض — راجع المفتاح والفوترة';
+if(gkey){
+  const sc=document.createElement('script');
+  sc.src='https://maps.googleapis.com/maps/api/js?loading=async&language=ar&region=EG&callback=initG&key='+encodeURIComponent(gkey);
+  sc.onerror=()=>{$('msg').textContent='خرائط Google ما اتحملتش';freeMap()};
+  document.head.appendChild(sc);
+}else freeMap();
+function mark(w){
+  if(!map)return;
+  const [lat,lng]=pts[w],t=w==='from'?'تحميل':'تفريغ';
+  if(gkey&&G){marks[w]?.setMap(null);marks[w]=new google.maps.Marker({map,position:{lat,lng},label:t});map.panTo({lat,lng})}
+  else{marks[w]?.remove();marks[w]=L.marker([lat,lng]).addTo(map).bindTooltip(t,{permanent:true});map.panTo([lat,lng])}
+}
+function clearLine(){
+  if(!line)return;
+  Array.isArray(line)?line.forEach(x=>x.setMap(null)):line.remove();line=null;
+}
+function openG(){
+  const u=new URL('https://www.google.com/maps/dir/?api=1&travelmode=driving');
+  const val=w=>pts[w]?pts[w].join(','):$(w+'Q').value.trim();
+  if(!val('from')||!val('to')){$('msg').textContent='حدد التحميل والتفريغ الأول';return}
+  u.searchParams.set('origin',val('from'));u.searchParams.set('destination',val('to'));
+  window.open(u,'_blank');
+}
+function setPt(which,lat,lng,name){
+  pts[which]=[lat,lng];
+  $(which+'Q').value=name||lat.toFixed(5)+','+lng.toFixed(5);
+  $(which+'R').innerHTML='';
+  mark(which);
+  route();
+}
+async function search(which){
+  const q=$(which+'Q').value.trim(), box=$(which+'R'); if(!q)return;
+  const m=q.match(/^(-?\d+(?:\.\d+)?)\s*[,،]\s*(-?\d+(?:\.\d+)?)$/);
+  if(m)return setPt(which,+m[1],+m[2]);
+  box.textContent='جاري البحث...';
+  try{
+    const j=await(await fetch('https://photon.komoot.io/api/?limit=5&lat=28.5&lon=30.8&q='+encodeURIComponent(q))).json();
+    box.innerHTML=j.features.length?'':'مفيش نتائج، جرب اسم تاني أو اضغط على الخريطة';
+    j.features.forEach(f=>{const p=f.properties,n=[p.name,p.city,p.state,p.country].filter(Boolean).join('، ');
+      const b=document.createElement('button');b.className='alt';b.textContent=n;
+      b.onclick=()=>setPt(which,f.geometry.coordinates[1],f.geometry.coordinates[0],n);box.appendChild(b)});
+  }catch(e){box.textContent='البحث فشل، اضغط على الخريطة أو اكتب المسافة'}
+}
+async function route(){
+  const id=++req;
+  clearLine();$('dist').value=0;render();
+  const {from:a,to:b}=pts; if(!a||!b)return;
+  $('msg').textContent='جاري حساب المسافة...';
+  try{
+    let meters,draw;
+    if(gkey){
+      if(!G){$('msg').textContent='خرائط Google لسه بتحمل أو ما اشتغلتش';return}
+      const {routes}=await G.Route.computeRoutes({origin:{lat:a[0],lng:a[1]},destination:{lat:b[0],lng:b[1]},travelMode:'DRIVING',fields:['path','distanceMeters','viewport']});
+      if(!routes?.length)throw 0;
+      meters=routes[0].distanceMeters;
+      draw=()=>{line=routes[0].createPolylines();line.forEach(x=>x.setMap(map));if(routes[0].viewport)map.fitBounds(routes[0].viewport)};
+    }else{
+      const j=await(await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`)).json();
+      if(j.code!=='Ok')throw 0;
+      meters=j.routes[0].distance;
+      draw=()=>{line=L.geoJSON(j.routes[0].geometry).addTo(map);map.fitBounds(line.getBounds(),{padding:[25,25]})};
+    }
+    if(id!==req)return;
+    $('dist').value=(meters/1000).toFixed(1);$('msg').textContent='';
+    if(map)draw();
+  }catch(e){if(id!==req)return;$('msg').textContent='تعذر حساب المسافة'+(gkey?' (تأكد إن Routes API متفعلة)':'')+'، اكتبها يدوي من خرائط جوجل'}
+  render();
+}
+function gps(){
+  if(!navigator.geolocation){$('msg').textContent='المتصفح لا يدعم GPS';return}
+  navigator.geolocation.getCurrentPosition(p=>{setPt('from',p.coords.latitude,p.coords.longitude);next='to'},
+    ()=>$('msg').textContent='تعذر تحديد الموقع — اسمح بالوصول للموقع (قد يتطلب رفع الملف على رابط https)',{enableHighAccuracy:true,timeout:15000});
+}
+render();
+</script>
+</body>
+</html>
